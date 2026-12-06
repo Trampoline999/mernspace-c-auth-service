@@ -89,6 +89,7 @@ export class UserService {
       queryBuilder.andWhere("user.role = :role", { role });
     }
     const result = await queryBuilder
+      .leftJoinAndSelect("user.tenant", "tenant")
       .orderBy("user.id", "DESC")
       .skip((currentPage - 1) * perPage)
       .take(perPage)

@@ -279,6 +279,52 @@ describe("/users", () => {
       expect(response.body.total).toBe(1);
       expect(response.body.data[0].role).toBe(Roles.MANAGER);
     });
+
+    it("should include associated tenant via left join and return null when user has no tenant", async () => {
+      const tenant = await tenantRepository.save({
+        name: "Grand Palace Hotel",
+        address: "MG Road",
+      });
+
+      const admin = await userRepository.save(adminUserData);
+      await userRepository.save({
+        firstName: "Alice",
+        lastName: "Manager",
+        email: "alice.manager@example.com",
+        password: "secret@123",
+        role: Roles.MANAGER,
+        tenant,
+      });
+
+      const adminToken = await jwksMock.token(
+        {
+          sub: String(admin.id),
+          role: Roles.ADMIN,
+        },
+        { issuer: "auth-service" }
+      );
+
+      const response = await request(app)
+        .get("/users")
+        .set("Cookie", [`accessToken=${adminToken}`])
+        .send();
+
+      expect(response.statusCode).toBe(201);
+      expect(response.body.total).toBe(2);
+
+      const managerUser = response.body.data.find(
+        (u) => u.email === "alice.manager@example.com"
+      );
+      const userWithoutTenant = response.body.data.find(
+        (u) => u.email === adminUserData.email
+      );
+
+      expect(managerUser.tenant).toMatchObject({
+        id: tenant.id,
+        name: "Grand Palace Hotel",
+      });
+      expect(userWithoutTenant.tenant).toBeNull();
+    });
   });
 
   describe("GET /users/:id", () => {
