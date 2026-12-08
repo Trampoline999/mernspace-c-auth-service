@@ -26,7 +26,7 @@ export class UserService {
         email,
         password: hashedPassword,
         role,
-        tenantId: tenantId !== "undefined" ? tenantId : "undefined"
+        tenantId: tenantId || null,
       });
 
     } catch (err) {
@@ -89,6 +89,7 @@ export class UserService {
       queryBuilder.andWhere("user.role = :role", { role });
     }
     const result = await queryBuilder
+      .leftJoinAndSelect("user.tenant", "tenant")
       .orderBy("user.id", "DESC")
       .skip((currentPage - 1) * perPage)
       .take(perPage)
@@ -97,15 +98,21 @@ export class UserService {
     return result;
   }
 
-  async updateUser(id, { firstName, lastName, email, role, tenantId }) {
+  async updateUser(id, { firstName, lastName, email, role, tenantId, password }) {
     try {
-      await this.userRepository.update(id, {
+      const updateData = {
         firstName,
         lastName,
         email,
         role,
-        tenantId: tenantId !== "undefined" ? tenantId : null,
-      });
+        tenantId: tenantId || null,
+      };
+
+      if (password) {
+        updateData.password = await bcrypt.hash(password, 10);
+      }
+
+      await this.userRepository.update(id, updateData);
 
       return await this.userRepository.findOne({ where: { id } });
     } catch {
