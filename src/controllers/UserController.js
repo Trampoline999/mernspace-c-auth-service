@@ -65,14 +65,15 @@ export class UserController {
         return res.status(400).json({ errors: result.array() });
       }
       const id = req.params.id;
-      const { firstName, lastName, email, role, tenantId } = req.body;
+      const { firstName, lastName, email, role, tenantId, password } = req.body;
 
       const updatedUser = await this.userService.updateUser(Number(id), {
         firstName,
         lastName,
         email,
         role,
-        tenantId
+        tenantId,
+        password,
       });
 
       this.logger.info("User updated successfully", { userId: id });
