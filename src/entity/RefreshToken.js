@@ -29,6 +29,7 @@ export const RefreshToken = new EntitySchema({
       type: "many-to-one",
       target: "User",
       joinColumn: { name: "userId" },
+      onDelete: "CASCADE",
     },
   },
 });

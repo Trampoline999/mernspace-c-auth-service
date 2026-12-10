@@ -86,14 +86,14 @@ export class UserController {
 
   async delete(req, res, next) {
     try {
-      const id = req.params.id;
-      const user = await this.userService.deleteUser(Number(id));
-      if (!user) {
-        const err = createHttpError(401, "invalid token no user found...");
-        next(err);
+      const id = Number(req.params.id);
+      const deleted = await this.userService.deleteUser(id);
+      if (!deleted) {
+        const err = createHttpError(404, "User not found");
+        return next(err);
       }
-      this.logger.info("user deleted successfully");
-      res.status(201).json({ id: user.id });
+      this.logger.info("user deleted successfully", { userId: id });
+      res.status(201).json({ id });
     } catch (err) {
       next(err);
       return;

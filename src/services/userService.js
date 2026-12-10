@@ -1,7 +1,8 @@
 import createHttpError from "http-errors";
 import bcrypt from "bcryptjs";
-import { In } from "typeorm";
 import { Brackets } from "typeorm";
+import { RefreshToken } from "../entity/RefreshToken.js";
+import { User } from "../entity/User.js";
 export class UserService {
 
   constructor(userRepository) {
@@ -126,7 +127,10 @@ export class UserService {
 
   async deleteUser(id) {
     try {
-      await this.userRepository.delete(id);
+      await this.userRepository.manager.transaction(async (manager) => {
+        await manager.delete(RefreshToken, { userId: id });
+        await manager.delete(User, id);
+      });
       return true;
     } catch {
       const err = createHttpError(

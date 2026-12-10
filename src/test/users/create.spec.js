@@ -11,6 +11,7 @@ import { AppDataSource } from "../../config/data-source.js";
 import createJWKSMock from "mock-jwks";
 import request from "supertest";
 import { User } from "../../entity/User.js";
+import { RefreshToken } from "../../entity/RefreshToken.js";
 import app from "../../app.js";
 import { Roles } from "../../constants/index.js";
 import { Tenant } from "../../entity/Tenants.js";
@@ -397,6 +398,32 @@ describe("/users", () => {
       expect(response.statusCode).toBe(201);
       const deletedUser = await userRepository.findOne({ where: { id: user.id } });
       expect(deletedUser).toBeNull();
+    });
+
+    it("should delete user even when refresh tokens exist", async () => {
+      const user = await userRepository.save(newUserData);
+      const refreshTokenRepository = connection.getRepository(RefreshToken);
+      await refreshTokenRepository.save({ userId: user.id });
+
+      const adminToken = await jwksMock.token(
+        {
+          sub: String(user.id),
+          role: Roles.ADMIN,
+        },
+        { issuer: "auth-service" }
+      );
+
+      const response = await request(app)
+        .delete(`/users/${user.id}`)
+        .set("Cookie", [`accessToken=${adminToken}`])
+        .send();
+
+      expect(response.statusCode).toBe(201);
+      expect(response.body).toEqual({ id: user.id });
+      const deletedUser = await userRepository.findOne({ where: { id: user.id } });
+      const remainingTokens = await refreshTokenRepository.find({ where: { userId: user.id } });
+      expect(deletedUser).toBeNull();
+      expect(remainingTokens).toHaveLength(0);
     });
   });
 });
