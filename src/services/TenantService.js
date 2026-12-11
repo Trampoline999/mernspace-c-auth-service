@@ -1,5 +1,6 @@
-import { matchedData } from "express-validator";
 import createHttpError from "http-errors";
+import { Tenant } from "../entity/Tenants.js";
+import { User } from "../entity/User.js";
 
 export class TenantService {
   constructor(tenantRepository) {
@@ -66,6 +67,12 @@ export class TenantService {
       throw err;
     }
     try {
+      if (this.tenantRepository.manager?.transaction) {
+        return await this.tenantRepository.manager.transaction(async (manager) => {
+          await manager.update(User, { tenantId: id }, { tenantId: null });
+          return await manager.delete(Tenant, id);
+        });
+      }
       return await this.tenantRepository.delete(id);
     } catch (error) {
       console.error("Delete error:", error.message);

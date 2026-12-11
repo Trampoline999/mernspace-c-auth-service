@@ -12,6 +12,7 @@ import request from "supertest";
 import createJWKSMock from "mock-jwks";
 import app from "../../app.js";
 import { Tenant } from "../../entity/Tenants.js";
+import { User } from "../../entity/User.js";
 import { Roles } from "../../constants/index.js";
 
 
@@ -162,6 +163,23 @@ describe("POST /tenants", () => {
     expect(updated.name).toBe("Updated Tenant");
   });
 
+  it("should update tenant via PATCH /tenants/:id", async () => {
+    const tenant = await tenantRepository.save({ name: "Tenant 1", address: "Address 1" });
+
+    const response = await request(app)
+      .patch(`/tenants/${tenant.id}`)
+      .set("Cookie", [`accessToken=${adminToken}`])
+      .send({
+        name: "Patched Tenant",
+        address: "Patched Address",
+      });
+
+    expect(response.statusCode).toBe(200);
+    const updated = await tenantRepository.findOne({ where: { id: tenant.id } });
+    expect(updated.name).toBe("Patched Tenant");
+    expect(updated.address).toBe("Patched Address");
+  });
+
   it("should delete tenant by id", async () => {
     const tenant = await tenantRepository.save({ name: "Tenant 1", address: "Address 1" });
 
@@ -173,6 +191,29 @@ describe("POST /tenants", () => {
     expect(response.statusCode).toBe(200);
     const deleted = await tenantRepository.findOne({ where: { id: tenant.id } });
     expect(deleted).toBeNull();
+  });
+
+  it("should delete tenant even when users are assigned to it", async () => {
+    const tenant = await tenantRepository.save({ name: "Tenant 1", address: "Address 1" });
+    const userRepository = connection.getRepository(User);
+    const managerUser = await userRepository.save({
+      firstName: "Manager",
+      lastName: "User",
+      email: "manager@example.com",
+      password: "secret@123",
+      role: Roles.MANAGER,
+      tenantId: tenant.id,
+    });
+
+    const response = await request(app)
+      .delete(`/tenants/${tenant.id}`)
+      .set("Cookie", [`accessToken=${adminToken}`])
+      .send();
+
+    expect(response.statusCode).toBe(200);
+    expect(await tenantRepository.findOne({ where: { id: tenant.id } })).toBeNull();
+    const updatedManager = await userRepository.findOne({ where: { id: managerUser.id } });
+    expect(updatedManager.tenantId).toBeNull();
   });
 
   it("should return 404 if tenant to get is not found", async () => {

@@ -55,6 +55,7 @@ export const User = new EntitySchema({
       target: "Tenant",
       joinColumn: { name: "tenantId" },
       nullable: true,
+      onDelete: "SET NULL",
     },
   },
 });

@@ -37,6 +37,14 @@ tenantRouter.post(
   (req, res, next) => tenant.updateTenant(req, res, next),
 );
 
+tenantRouter.patch(
+  "/:id",
+  authenticate,
+  canAccess([Roles.ADMIN]),
+  tenantValidator,
+  (req, res, next) => tenant.updateTenant(req, res, next),
+);
+
 tenantRouter.delete(
   "/:id",
   authenticate,
